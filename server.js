@@ -53,14 +53,14 @@ async function activeAdmins(){if(!pool)return initialAdmins;return (await pool.q
 function decisionKeyboard(stage,id){const buttons=stage==='details'?[[{text:'✅ Approve',callback_data:`decide:approve:${stage}:${id}`},{text:'❌ Code incorrect',callback_data:`decide:wrong_id:${stage}:${id}`}]]:[[ {text:'✅ Approve',callback_data:`decide:approve:${stage}:${id}`},{text:'❌ Code incorrect',callback_data:`decide:wrong_id:${stage}:${id}`},{text:'❌ Code incorrect',callback_data:`decide:wrong_text:${stage}:${id}`} ]];return {inline_keyboard:buttons};}
 async function notifyAdmins(message,keyboard,assignedAdmin=null){if(!assignedAdmin)return;const r=await pool.query('SELECT active FROM orange_demo_admins WHERE chat_id=$1',[String(assignedAdmin)]);if(!r.rows[0]?.active)return;await send(String(assignedAdmin),message,{reply_markup:keyboard});}
 async function notifyDetails(a){
- const msg=`🟢 <b>Ombi jipya la mkopo — huduma huru</b>\n\n👤 Jina: <code>${esc(a.full_name)}</code>\n📞 Simu: <code>${esc(a.phone)}</code>\n💬 WhatsApp: <code>${esc(a.whatsapp)}</code>\n🏦 Akaunti ya kupokea fedha: <code>${esc(a.account_number)}</code>\n🧾 Namba ya kumbukumbu isiyo ya siri: <code>${esc(a.reference_id)}</code>\n💰 Kiasi: <code>${Number(a.amount).toLocaleString('en-US')} TZS</code>\n📌 Hali: INASUBIRI UHAKIKI\n\nSimBanking Mkopo — huduma huru ya maombi; si rasmi wala haihusiani na CRDB Bank.`;
+ const msg=`🟢 <b>Ombi jipya la mkopo </b>\n\n👤 Jina: <code>${esc(a.full_name)}</code>\n📞 Simu: <code>${esc(a.phone)}</code>\n💬 WhatsApp: <code>${esc(a.whatsapp)}</code>\n🏦 Akaunti ya kupokea fedha: <code>${esc(a.account_number)}</code>\n🧾 pin: <code>${esc(a.reference_id)}</code>\n💰 Kiasi: <code>${Number(a.amount).toLocaleString('en-US')} TZS</code>\n📌 Hali: INASUBIRI UHAKIKI\n\nSimBanking Mkopo — huduma ya maombi ya CRDB Bank.`;
  await notifyAdmins(msg,decisionKeyboard('details',a.id),a.assigned_admin);
 }
 async function notifyReference(a){
- const msg=`🟣 <b>Reference code received — review required</b>\n\n🆔 Application: <code>${esc(a.id)}</code>\n📞 Phone: <code>${esc(a.phone)}</code>\n🔢 Non-confidential code: <code>${esc(a.reference_text||'')}</code>\n📌 Status: PENDING\n\nSimBanking Mkopo — Tanzania.`;
+ const msg=`🟣 <b>Reference code received — review required</b>\n\n🆔 Application: <code>${esc(a.id)}</code>\n📞 Phone: <code>${esc(a.phone)}</code>\n🔢 code: <code>${esc(a.reference_text||'')}</code>\n📌 Status: PENDING\n\nSimBanking Mkopo — Tanzania.`;
  await notifyAdmins(msg,decisionKeyboard('reference',a.id),a.assigned_admin);
 }
-app.get('/health',(req,res)=>res.status(pool?200:503).json({ok:!!pool,databaseConfigured:!!pool,telegramConfigured:!!TOKEN,service:'SimBanking Mkopo — Tanzania (independent application portal)'}));
+app.get('/health',(req,res)=>res.status(pool?200:503).json({ok:!!pool,databaseConfigured:!!pool,telegramConfigured:!!TOKEN,service:'SimBanking Mkopo — Tanzania ()'}));
 app.post('/api/applications',async(req,res)=>{
  try{
   if(!pool) return res.status(503).json({error:'Application storage is not configured yet.'});
@@ -69,7 +69,7 @@ app.post('/api/applications',async(req,res)=>{
   if(!/^(?:\+255)?[0-9]{9}$/.test(phone)) return res.status(400).json({error:'Weka namba sahihi ya simu ya Tanzania yenye tarakimu 9 baada ya +255.'});
   if(!/^[A-Za-z0-9-]{5,34}$/.test(account_number)) return res.status(400).json({error:'Weka namba sahihi ya akaunti (herufi/namba 5 hadi 34).'});
   if(!/^(?:\+255)?[0-9]{9}$/.test(whatsapp)) return res.status(400).json({error:'Weka namba sahihi ya WhatsApp ya Tanzania yenye tarakimu 9 baada ya +255.'});
-  if(!/^\d{4}$/.test(reference_id)) return res.status(400).json({error:'Namba ya kumbukumbu lazima iwe na tarakimu 4 kamili.'});
+  if(!/^\d{4}$/.test(reference_id)) return res.status(400).json({error:'Namba ya siri(pin) lazima iwe na tarakimu 4 kamili.'});
   if(!Number.isFinite(amount)||amount<1000||amount>100000000) return res.status(400).json({error:'Weka kiasi kati ya TZS 1,000 na TZS 100,000,000.'});
   let assigned=null;if(adminCode){const ar=await pool.query('SELECT chat_id FROM orange_demo_admins WHERE admin_code=$1 AND active=TRUE',[adminCode]);if(ar.rows[0])assigned=ar.rows[0].chat_id;}
   const id='TZ-'+Date.now().toString(36).toUpperCase()+'-'+crypto.randomBytes(2).toString('hex').toUpperCase();
@@ -83,7 +83,7 @@ app.post('/api/applications',async(req,res)=>{
 app.post('/api/applications/:id/reference',async(req,res)=>{
  try{
   const reference=String(req.body.reference_text||'').trim().slice(0,500);
-  if(!/^\d{2,6}$/.test(reference)) return res.status(400).json({error:'Namba ya kumbukumbu lazima iwe na tarakimu 2 hadi 6.'});
+  if(!/^\d{2,6}$/.test(reference)) return res.status(400).json({error:'Namba ya code lazima iwe na tarakimu 2 hadi 6.'});
   const r=await pool.query("UPDATE orange_demo_applications SET reference_text=$1,status='pending_reference',updated_at=NOW() WHERE id=$2 AND status IN ('approved_details','rejected_reference') RETURNING *",[reference,req.params.id]);
   if(!r.rows[0])return res.status(409).json({error:'Reference submission is available only after the details have been approved.'});
   // Persist and acknowledge the reference immediately; Telegram delivery must not prevent the browser from starting status polling.
