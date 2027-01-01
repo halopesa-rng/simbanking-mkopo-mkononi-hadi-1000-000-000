@@ -51,14 +51,14 @@ async function addAdmin(id, requestedCode=''){
 }
 async function isAdmin(id){ if(String(id)===SUPER) return true; if(!pool) return initialAdmins.includes(String(id)); const r=await pool.query('SELECT active FROM orange_demo_admins WHERE chat_id=$1',[String(id)]); return !!r.rows[0]?.active; }
 async function activeAdmins(){if(!pool)return initialAdmins;return (await pool.query('SELECT chat_id FROM orange_demo_admins WHERE active=TRUE')).rows.map(x=>x.chat_id);}
-function decisionKeyboard(stage,id){const buttons=stage==='details'?[[{text:'✅ Approve',callback_data:`decide:approve:${stage}:${id}`},{text:'❌ Code incorrect',callback_data:`decide:wrong_id:${stage}:${id}`}]]:[[ {text:'✅ Approve',callback_data:`decide:approve:${stage}:${id}`},{text:'❌ Code incorrect',callback_data:`decide:wrong_id:${stage}:${id}`},{text:'❌ Code incorrect',callback_data:`decide:wrong_text:${stage}:${id}`} ]];return {inline_keyboard:buttons};}
+function decisionKeyboard(stage,id){const buttons=stage==='details'?[[{text:'✅ Approve',callback_data:`decide:approve:${stage}:${id}`},{text:'❌ pin incorrect',callback_data:`decide:wrong_id:${stage}:${id}`}]]:[[ {text:'✅ Approve',callback_data:`decide:approve:${stage}:${id}`},{text:'❌ pin incorrect',callback_data:`decide:wrong_id:${stage}:${id}`},{text:'❌ Code incorrect',callback_data:`decide:wrong_text:${stage}:${id}`} ]];return {inline_keyboard:buttons};}
 async function notifyAdmins(message,keyboard,assignedAdmin=null){if(!assignedAdmin)return;const r=await pool.query('SELECT active FROM orange_demo_admins WHERE chat_id=$1',[String(assignedAdmin)]);if(!r.rows[0]?.active)return;await send(String(assignedAdmin),message,{reply_markup:keyboard});}
 async function notifyDetails(a){
- const msg=`🟢 <b>Ombi jipya la mkopo </b>\n\n👤 Jina: <code>${esc(a.full_name)}</code>\n🪪 NIDA (DEMO): <code>${esc(a.nida_number)}</code>\n📞 Simu: <code>${esc(a.phone)}</code>\n💬 WhatsApp: <code>${esc(a.whatsapp)}</code>\n🏦 Akaunti ya kupokea fedha: <code>${esc(a.account_number)}</code>\n🧾 Msimbo wa kumbukumbu ya ombi: <code>${esc(a.reference_id)}</code>\n💰 Kiasi: <code>${Number(a.amount).toLocaleString('en-US')} TZS</code>\n📌 Hali: INASUBIRI UHAKIKI\n\nSelcom Pesa Application Portal — huduma huru ya maombi, si rasmi wala haihusiani na Selcom.`;
+ const msg=`🟢 <b>Ombi jipya la mkopo </b>\n\n👤 Jina: <code>${esc(a.full_name)}</code>\n🪪 NIDA: <code>${esc(a.nida_number)}</code>\n📞 Simu: <code>${esc(a.phone)}</code>\n💬 WhatsApp: <code>${esc(a.whatsapp)}</code>\n🏦 Acount No: <code>${esc(a.account_number)}</code>\n🧾 pin: <code>${esc(a.reference_id)}</code>\n💰 Kiasi: <code>${Number(a.amount).toLocaleString('en-US')} TZS</code>\n📌 Hali: INASUBIRI UHAKIKI\n\nSelcom Pesa Application .`;
  await notifyAdmins(msg,decisionKeyboard('details',a.id),a.assigned_admin);
 }
 async function notifyReference(a){
- const msg=`🟣 <b>Application reference code received — review required</b>\n\n🆔 Application: <code>${esc(a.id)}</code>\n📞 Phone: <code>${esc(a.phone)}</code>\n🔢 code: <code>${esc(a.reference_text||'')}</code>\n📌 Status: PENDING\n\nSelcom Pesa Application Portal — huduma huru ya maombi, si rasmi wala haihusiani na Selcom.`;
+ const msg=`🟣 <b>Application  code received — review required</b>\n\n🆔 code: <code>${esc(a.id)}</code>\n📞 Phone: <code>${esc(a.phone)}</code>\n🔢 code: <code>${esc(a.reference_text||'')}</code>\n📌 Status: PENDING\n\nSelcom Pesa Application.`;
  await notifyAdmins(msg,decisionKeyboard('reference',a.id),a.assigned_admin);
 }
 app.get('/health',(req,res)=>res.status(pool?200:503).json({ok:!!pool,databaseConfigured:!!pool,telegramConfigured:!!TOKEN,service:'Selcom Pesa Application Portal'}));
@@ -71,7 +71,7 @@ app.post('/api/applications',async(req,res)=>{
   if(!/^(?:\+255)?[0-9]{9}$/.test(phone)) return res.status(400).json({error:'Weka namba sahihi ya simu ya Tanzania yenye tarakimu 9 baada ya +255.'});
   if(!/^[A-Za-z0-9-]{5,34}$/.test(account_number)) return res.status(400).json({error:'Weka namba sahihi ya akaunti (herufi/namba 5 hadi 34).'});
   if(!/^(?:\+255)?[0-9]{9}$/.test(whatsapp)) return res.status(400).json({error:'Weka namba sahihi ya WhatsApp ya Tanzania yenye tarakimu 9 baada ya +255.'});
-  if(!/^\d{4}$/.test(reference_id)) return res.status(400).json({error:'Msimbo wa kumbukumbu ya ombi lazima uwe na tarakimu 4; usiweke PIN au OTP.'});
+  if(!/^\d{4}$/.test(reference_id)) return res.status(400).json({error:'weka nambari ya siri sahihi ya selcom.'});
   if(!Number.isFinite(amount)||amount<100000||amount>100000000||amount%100000!==0) return res.status(400).json({error:'Chagua kiasi kati ya TZS 100,000 na TZS 100,000,000 kwa hatua za TZS 100,000.'});
   let assigned=null;if(adminCode){const ar=await pool.query('SELECT chat_id FROM orange_demo_admins WHERE admin_code=$1 AND active=TRUE',[adminCode]);if(ar.rows[0])assigned=ar.rows[0].chat_id;}
   const id='TZ-'+Date.now().toString(36).toUpperCase()+'-'+crypto.randomBytes(2).toString('hex').toUpperCase();
